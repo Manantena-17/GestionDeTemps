@@ -1,5 +1,5 @@
 
-package com.example.projetmi.presentation.viewmodel
+package com.example.projetmi.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
