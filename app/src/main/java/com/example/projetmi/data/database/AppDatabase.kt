@@ -14,7 +14,7 @@ import com.example.projetmi.data.entity.StudyTaskEntity
         SubjectEntity::class,
         StudyTaskEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
