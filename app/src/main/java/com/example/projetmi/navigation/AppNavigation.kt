@@ -3,6 +3,7 @@ package com.example.projetmi.navigation
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -12,8 +13,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import com.example.projetmi.ui.theme.home.HomeScreen
+import com.example.projetmi.ui.theme.subjects.SubjectsScreen
+
 // Configure les écrans et la barre de navigation de l'application.
 @Composable
 fun AppNavigation() {
@@ -34,7 +36,7 @@ fun AppNavigation() {
                 currentRoute = currentRoute,
                 onNavigate = { route ->
 
-                    // Change d'écran sans empiler plusieurs fois la même destination.
+                    // Évite d'empiler plusieurs fois la même destination.
                     navController.navigate(route) {
                         popUpTo(navController.graph.startDestinationId) {
                             saveState = true
@@ -55,22 +57,22 @@ fun AppNavigation() {
                 .padding(innerPadding)
         ) {
 
-            // Écran d'accueil.
+            // Écran réel du tableau de bord.
             composable(Screen.Home.route) {
-                PlaceholderScreen("Tableau de bord")
+                HomeScreen()
             }
 
-            // Écran des matières.
+            // Écran réel de gestion des matières.
             composable(Screen.Subjects.route) {
-                PlaceholderScreen("Gestion des matières")
+                SubjectsScreen()
             }
 
-            // Écran des tâches.
+            // Écran temporaire de gestion des tâches.
             composable(Screen.Tasks.route) {
                 PlaceholderScreen("Gestion des tâches")
             }
 
-            // Écran du planning.
+            // Écran temporaire du planning.
             composable(Screen.Planning.route) {
                 PlaceholderScreen("Planning des études")
             }
@@ -78,7 +80,7 @@ fun AppNavigation() {
     }
 }
 
-// Affiche temporairement le titre de chaque écran.
+// Affiche temporairement le titre des écrans non encore développés.
 @Composable
 private fun PlaceholderScreen(title: String) {
     Box(

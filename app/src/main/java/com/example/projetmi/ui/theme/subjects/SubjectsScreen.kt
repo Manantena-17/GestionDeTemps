@@ -32,13 +32,18 @@ import com.example.projetmi.viewmodel.SubjectViewModel
 fun SubjectsScreen(
     viewModel: SubjectViewModel = hiltViewModel()
 ) {
-    // Récupère automatiquement la liste des matières depuis Room.
+    // Observe les matières enregistrées dans Room.
     val subjects by viewModel.subjects.collectAsState()
 
-    // Contrôle l'ouverture de la fenêtre d'ajout.
+    // Contrôle l'ouverture du formulaire d'ajout.
     var showAddDialog by remember { mutableStateOf(false) }
 
-    // Mémorise la matière sélectionnée pour la suppression.
+    // Stocke la matière à modifier.
+    var subjectToEdit by remember {
+        mutableStateOf<SubjectEntity?>(null)
+    }
+
+    // Stocke la matière à supprimer.
     var subjectToDelete by remember {
         mutableStateOf<SubjectEntity?>(null)
     }
@@ -68,28 +73,36 @@ fun SubjectsScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(subjects, key = { it.id }) { subject ->
+
                     Card(
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                        Column(
+                            modifier = Modifier.padding(16.dp)
                         ) {
-                            Column(
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(text = subject.name)
-                                Text(text = subject.description)
-                            }
+                            Text(text = subject.name)
 
-                            TextButton(
-                                onClick = {
-                                    subjectToDelete = subject
-                                }
+                            Text(text = subject.description)
+
+                            Row(
+                                horizontalArrangement = Arrangement.End,
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Supprimer")
+                                TextButton(
+                                    onClick = {
+                                        subjectToEdit = subject
+                                    }
+                                ) {
+                                    Text("Modifier")
+                                }
+
+                                TextButton(
+                                    onClick = {
+                                        subjectToDelete = subject
+                                    }
+                                ) {
+                                    Text("Supprimer")
+                                }
                             }
                         }
                     }
@@ -98,10 +111,16 @@ fun SubjectsScreen(
         }
     }
 
-    // Fenêtre permettant d'ajouter une matière.
+    // Formulaire d'ajout.
     if (showAddDialog) {
-        AddSubjectDialog(
-            onDismiss = { showAddDialog = false },
+        SubjectFormDialog(
+            initialName = "",
+            initialDescription = "",
+            title = "Nouvelle matière",
+            confirmLabel = "Enregistrer",
+            onDismiss = {
+                showAddDialog = false
+            },
             onConfirm = { name, description ->
                 viewModel.addSubject(name, description)
                 showAddDialog = false
@@ -109,15 +128,41 @@ fun SubjectsScreen(
         )
     }
 
-    // Demande confirmation avant la suppression.
+    // Formulaire de modification.
+    subjectToEdit?.let { subject ->
+        SubjectFormDialog(
+            initialName = subject.name,
+            initialDescription = subject.description,
+            title = "Modifier la matière",
+            confirmLabel = "Enregistrer les modifications",
+            onDismiss = {
+                subjectToEdit = null
+            },
+            onConfirm = { name, description ->
+                viewModel.updateSubject(
+                    subject.copy(
+                        name = name,
+                        description = description
+                    )
+                )
+                subjectToEdit = null
+            }
+        )
+    }
+
+    // Confirmation avant suppression.
     subjectToDelete?.let { subject ->
         AlertDialog(
-            onDismissRequest = { subjectToDelete = null },
+            onDismissRequest = {
+                subjectToDelete = null
+            },
             title = {
                 Text("Supprimer cette matière ?")
             },
             text = {
-                Text("La suppression effacera également ses tâches.")
+                Text(
+                    "La suppression effacera également ses tâches."
+                )
             },
             confirmButton = {
                 TextButton(
@@ -131,7 +176,9 @@ fun SubjectsScreen(
             },
             dismissButton = {
                 TextButton(
-                    onClick = { subjectToDelete = null }
+                    onClick = {
+                        subjectToDelete = null
+                    }
                 ) {
                     Text("Annuler")
                 }
@@ -140,33 +187,47 @@ fun SubjectsScreen(
     }
 }
 
+// Formulaire réutilisable pour ajouter ou modifier une matière.
 @Composable
-fun AddSubjectDialog(
+fun SubjectFormDialog(
+    initialName: String,
+    initialDescription: String,
+    title: String,
+    confirmLabel: String,
     onDismiss: () -> Unit,
     onConfirm: (String, String) -> Unit
 ) {
-    // Stocke le nom et la description saisis.
-    var name by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
+    // Initialise les champs avec les valeurs reçues.
+    var name by remember(initialName) {
+        mutableStateOf(initialName)
+    }
+
+    var description by remember(initialDescription) {
+        mutableStateOf(initialDescription)
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text("Nouvelle matière")
+            Text(title)
         },
         text = {
             Column {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Nom de la matière") },
+                    label = {
+                        Text("Nom de la matière")
+                    },
                     singleLine = true
                 )
 
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
-                    label = { Text("Description") }
+                    label = {
+                        Text("Description")
+                    }
                 )
             }
         },
@@ -174,16 +235,21 @@ fun AddSubjectDialog(
             TextButton(
                 onClick = {
                     if (name.isNotBlank()) {
-                        onConfirm(name.trim(), description.trim())
+                        onConfirm(
+                            name.trim(),
+                            description.trim()
+                        )
                     }
                 },
                 enabled = name.isNotBlank()
             ) {
-                Text("Enregistrer")
+                Text(confirmLabel)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss
+            ) {
                 Text("Annuler")
             }
         }
