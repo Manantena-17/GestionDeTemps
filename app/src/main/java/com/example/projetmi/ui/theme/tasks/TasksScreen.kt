@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,14 +16,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -33,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.example.projetmi.data.entity.StudyTaskEntity
 import com.example.projetmi.viewmodel.StudyTaskViewModel
 import com.example.projetmi.viewmodel.SubjectViewModel
 import java.text.SimpleDateFormat
@@ -48,6 +50,8 @@ fun TasksScreen(
     val subjects by subjectViewModel.subjects.collectAsState()
 
     var showAddDialog by remember { mutableStateOf(false) }
+    var taskToEdit by remember { mutableStateOf<StudyTaskEntity?>(null) }
+    var taskToDelete by remember { mutableStateOf<StudyTaskEntity?>(null) }
 
     Column(
         modifier = Modifier
@@ -71,15 +75,13 @@ fun TasksScreen(
         Spacer(modifier = Modifier.height(16.dp))
 
         if (tasks.isEmpty()) {
-            Text(
-                text = "Aucune tâche enregistrée.",
-                style = MaterialTheme.typography.bodyLarge
-            )
+            Text("Aucune tâche enregistrée.")
         } else {
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(items = tasks, key = { it.id }) { task ->
+
                     val subjectName = subjects.find {
                         it.id == task.subjectId
                     }?.name ?: "Matière inconnue"
@@ -90,10 +92,47 @@ fun TasksScreen(
                                 text = task.title,
                                 style = MaterialTheme.typography.titleMedium
                             )
+
                             Text("Matière : $subjectName")
-                            Text("Priorité : ${task.priority}")
+                            Text("Description : ${task.description}")
+                            Text("Priorité : ${priorityLabel(task.priority)}")
                             Text("Durée estimée : ${task.estimatedTime} minutes")
-                            Text("Statut : ${task.status}")
+                            Text("Date limite : ${formatDate(task.deadline)}")
+                            Text("Statut : ${statusLabel(task.status)}")
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                TextButton(
+                                    onClick = { taskToEdit = task }
+                                ) {
+                                    Text("Modifier")
+                                }
+
+                                TextButton(
+                                    onClick = { taskToDelete = task }
+                                ) {
+                                    Text("Supprimer")
+                                }
+                            }
+
+                            TextButton(
+                                onClick = {
+                                    val nextStatus = when (task.status) {
+                                        "TODO" -> "IN_PROGRESS"
+                                        "IN_PROGRESS" -> "COMPLETED"
+                                        else -> "TODO"
+                                    }
+
+                                    taskViewModel.updateTask(
+                                        task.copy(status = nextStatus)
+                                    )
+                                }
+                            ) {
+                                Text("Changer le statut")
+                            }
                         }
                     }
                 }
@@ -102,7 +141,7 @@ fun TasksScreen(
     }
 
     if (showAddDialog) {
-        AddTaskDialog(
+        TaskFormDialog(
             subjectNames = subjects.map { it.id to it.name },
             onDismiss = { showAddDialog = false },
             onConfirm = { subjectId, title, description, deadline, priority ->
@@ -119,11 +158,59 @@ fun TasksScreen(
             }
         )
     }
+
+    taskToEdit?.let { task ->
+        TaskFormDialog(
+            subjectNames = subjects.map { it.id to it.name },
+            initialTask = task,
+            onDismiss = { taskToEdit = null },
+            onConfirm = { subjectId, title, description, deadline, priority ->
+                taskViewModel.updateTask(
+                    task.copy(
+                        subjectId = subjectId,
+                        title = title,
+                        description = description,
+                        deadline = deadline,
+                        priority = priority
+                    )
+                )
+                taskToEdit = null
+            }
+        )
+    }
+
+    taskToDelete?.let { task ->
+        AlertDialog(
+            onDismissRequest = { taskToDelete = null },
+            title = { Text("Supprimer la tâche") },
+            text = {
+                Text("Voulez-vous vraiment supprimer « ${task.title} » ?")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        taskViewModel.deleteTask(task)
+                        taskToDelete = null
+                    }
+                ) {
+                    Text("Supprimer")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { taskToDelete = null }
+                ) {
+                    Text("Annuler")
+                }
+            }
+        )
+    }
 }
 
 @Composable
-private fun AddTaskDialog(
+private fun TaskFormDialog(
     subjectNames: List<Pair<Int, String>>,
+    initialTask: StudyTaskEntity? = null,
     onDismiss: () -> Unit,
     onConfirm: (
         Int,
@@ -133,13 +220,29 @@ private fun AddTaskDialog(
         String
     ) -> Unit
 ) {
-    var title by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
-    var selectedSubjectId by remember(subjectNames) {
-        mutableStateOf(subjectNames.firstOrNull()?.first)
+    var title by remember(initialTask) {
+        mutableStateOf(initialTask?.title ?: "")
     }
-    var selectedPriority by remember { mutableStateOf("MEDIUM") }
-    var deadline by remember { mutableStateOf(System.currentTimeMillis()) }
+
+    var description by remember(initialTask) {
+        mutableStateOf(initialTask?.description ?: "")
+    }
+
+    var selectedSubjectId by remember(initialTask, subjectNames) {
+        mutableStateOf(
+            initialTask?.subjectId ?: subjectNames.firstOrNull()?.first
+        )
+    }
+
+    var selectedPriority by remember(initialTask) {
+        mutableStateOf(initialTask?.priority ?: "MEDIUM")
+    }
+
+    var deadline by remember(initialTask) {
+        mutableStateOf(
+            initialTask?.deadline ?: System.currentTimeMillis()
+        )
+    }
 
     var subjectMenuExpanded by remember { mutableStateOf(false) }
     var priorityMenuExpanded by remember { mutableStateOf(false) }
@@ -156,7 +259,13 @@ private fun AddTaskDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text("Ajouter une tâche")
+            Text(
+                if (initialTask == null) {
+                    "Ajouter une tâche"
+                } else {
+                    "Modifier une tâche"
+                }
+            )
         },
         text = {
             Column(
@@ -164,7 +273,7 @@ private fun AddTaskDialog(
             ) {
                 if (subjectNames.isEmpty()) {
                     Text(
-                        text = "Aucune matière disponible. Ajoutez d'abord une matière.",
+                        "Aucune matière disponible. Ajoutez d'abord une matière.",
                         color = MaterialTheme.colorScheme.error
                     )
                 } else {
@@ -216,7 +325,9 @@ private fun AddTaskDialog(
                         maxLines = 3
                     )
 
-                    Text("Date limite : ${dateFormatter.format(Date(deadline))}")
+                    Text(
+                        "Date limite : ${dateFormatter.format(Date(deadline))}"
+                    )
 
                     TextButton(
                         onClick = { showDatePicker = true }
@@ -226,11 +337,7 @@ private fun AddTaskDialog(
 
                     Box {
                         OutlinedTextField(
-                            value = when (selectedPriority) {
-                                "LOW" -> "Faible"
-                                "HIGH" -> "Élevée"
-                                else -> "Moyenne"
-                            },
+                            value = priorityLabel(selectedPriority),
                             onValueChange = {},
                             readOnly = true,
                             label = { Text("Priorité") },
@@ -254,6 +361,7 @@ private fun AddTaskDialog(
                                     priorityMenuExpanded = false
                                 }
                             )
+
                             DropdownMenuItem(
                                 text = { Text("Moyenne") },
                                 onClick = {
@@ -261,6 +369,7 @@ private fun AddTaskDialog(
                                     priorityMenuExpanded = false
                                 }
                             )
+
                             DropdownMenuItem(
                                 text = { Text("Élevée") },
                                 onClick = {
@@ -278,10 +387,7 @@ private fun AddTaskDialog(
                 onClick = {
                     val subjectId = selectedSubjectId
 
-                    if (
-                        subjectId != null &&
-                        title.isNotBlank()
-                    ) {
+                    if (subjectId != null && title.isNotBlank()) {
                         onConfirm(
                             subjectId,
                             title.trim(),
@@ -335,4 +441,28 @@ private fun AddTaskDialog(
             DatePicker(state = datePickerState)
         }
     }
+}
+
+private fun priorityLabel(priority: String): String {
+    return when (priority) {
+        "LOW" -> "Faible"
+        "HIGH" -> "Élevée"
+        else -> "Moyenne"
+    }
+}
+
+private fun statusLabel(status: String): String {
+    return when (status) {
+        "TODO" -> "À faire"
+        "IN_PROGRESS" -> "En cours"
+        "COMPLETED" -> "Terminée"
+        else -> status
+    }
+}
+
+private fun formatDate(timestamp: Long): String {
+    return SimpleDateFormat(
+        "dd/MM/yyyy",
+        Locale.getDefault()
+    ).format(Date(timestamp))
 }

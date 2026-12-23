@@ -15,7 +15,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.projetmi.ui.theme.home.HomeScreen
 import com.example.projetmi.ui.theme.subjects.SubjectsScreen
-
+import com.example.projetmi.ui.theme.tasks.TasksScreen
 // Configure les écrans et la barre de navigation de l'application.
 @Composable
 fun AppNavigation() {
@@ -69,7 +69,8 @@ fun AppNavigation() {
 
             // Écran temporaire de gestion des tâches.
             composable(Screen.Tasks.route) {
-                PlaceholderScreen("Gestion des tâches")
+                TasksScreen()
+
             }
 
             // Écran temporaire du planning.
