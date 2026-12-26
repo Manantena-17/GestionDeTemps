@@ -36,7 +36,10 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
-
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material3.Icon
 // Affiche les tâches selon une journée ou une semaine.
 @Composable
 fun PlanningScreen(
@@ -58,6 +61,21 @@ fun PlanningScreen(
 
     var showDatePicker by remember {
         mutableStateOf(false)
+    }
+    // Permet de passer au jour ou à la semaine précédente/suivante.
+    fun changePeriod(amount: Int) {
+        val calendar = Calendar.getInstance().apply {
+            timeInMillis = selectedDate
+        }
+
+        // Change la date selon le mode d'affichage.
+        if (selectedMode == "JOUR") {
+            calendar.add(Calendar.DAY_OF_MONTH, amount)
+        } else {
+            calendar.add(Calendar.WEEK_OF_YEAR, amount)
+        }
+
+        selectedDate = calendar.timeInMillis
     }
 
     // Sélectionne les tâches correspondant à la période choisie.
@@ -97,7 +115,18 @@ fun PlanningScreen(
             }
         }.sortedBy { it.plannedDate }
     }
+    // Calcule la durée totale de travail prévue pour la période.
+    val totalEstimatedMinutes = filteredTasks.sumOf {
+        it.estimatedTime
+    }
 
+// Compte les tâches déjà terminées.
+    val completedTasksCount = filteredTasks.count {
+        it.status == "COMPLETED"
+    }
+
+// Calcule le nombre de tâches qui restent à effectuer.
+    val remainingTasksCount = filteredTasks.size - completedTasksCount
     val dateFormatter = remember {
         SimpleDateFormat("dd/MM/yyyy", Locale.FRENCH)
     }
@@ -138,7 +167,35 @@ fun PlanningScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Affiche la date sélectionnée.
+        // Permet de naviguer entre les périodes.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            // Revenir à la période précédente.
+            TextButton(
+                onClick = { changePeriod(-1) }
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ArrowBack,
+                    contentDescription = "Période précédente"
+                )
+                Text("Précédent")
+            }
+
+            // Passer à la période suivante.
+            TextButton(
+                onClick = { changePeriod(1) }
+            ) {
+                Text("Suivant")
+                Icon(
+                    imageVector = Icons.Default.ArrowForward,
+                    contentDescription = "Période suivante"
+                )
+            }
+        }
+
+// Affiche la date sélectionnée.
         Text(
             text = "Date de référence : ${dateFormatter.format(Date(selectedDate))}",
             style = MaterialTheme.typography.titleMedium
@@ -162,7 +219,32 @@ fun PlanningScreen(
         )
 
         Spacer(modifier = Modifier.height(12.dp))
+        // Résumé des activités prévues pour la période sélectionnée.
+        Card(
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Résumé du planning",
+                    style = MaterialTheme.typography.titleMedium
+                )
 
+                Text("Nombre de tâches : ${filteredTasks.size}")
+
+                Text(
+                    "Durée totale : " +
+                            "${totalEstimatedMinutes / 60} h " +
+                            "${totalEstimatedMinutes % 60} min"
+                )
+
+                Text("Tâches terminées : $completedTasksCount")
+
+                Text("Tâches restantes : $remainingTasksCount")
+            }
+        }
         if (filteredTasks.isEmpty()) {
             Text(
                 text = "Aucune tâche pour cette période.",
@@ -247,7 +329,12 @@ private fun PlanningTaskCard(
             )
 
             Text("Matière : $subjectName")
-
+            // Affiche la date limite de réalisation de la tâche.
+            Text(
+                "Date limite : ${
+                    deadlineFormatter.format(Date(task.deadline))
+                }"
+            )
             if (showDate) {
                 Text(
                     "Date planifiée : ${deadlineFormatter.format(Date(task.plannedDate))}"
@@ -257,7 +344,22 @@ private fun PlanningTaskCard(
             Text("Priorité : ${planningPriorityLabel(task.priority)}")
             Text("Durée : ${task.estimatedTime} minutes")
             Text("Statut : ${planningStatusLabel(task.status)}")
+            // Calcule le nombre de jours avant la date limite.
+            val remainingDays = (
+                    task.deadline - System.currentTimeMillis()
+                    ) / (24 * 60 * 60 * 1000)
 
+            if (task.status != "COMPLETED") {
+                when {
+                    remainingDays in 0..2 -> {
+                        Text(
+                            text = "Attention : échéance proche !",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
+            }
             if (
                 task.deadline < System.currentTimeMillis() &&
                 task.status != "COMPLETED"
