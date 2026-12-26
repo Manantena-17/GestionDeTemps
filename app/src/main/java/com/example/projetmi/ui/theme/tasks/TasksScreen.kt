@@ -97,6 +97,8 @@ fun TasksScreen(
                             Text("Description : ${task.description}")
                             Text("Priorité : ${priorityLabel(task.priority)}")
                             Text("Durée estimée : ${task.estimatedTime} minutes")
+                            // Jour prévu pour travailler sur cette tâche.
+                            Text("Date de planification : ${formatDate(task.plannedDate)}")
                             Text("Date limite : ${formatDate(task.deadline)}")
                             Text("Statut : ${statusLabel(task.status)}")
 
@@ -144,7 +146,8 @@ fun TasksScreen(
         TaskFormDialog(
             subjectNames = subjects.map { it.id to it.name },
             onDismiss = { showAddDialog = false },
-            onConfirm = { subjectId, title, description, deadline, priority ->
+            onConfirm = {
+                    subjectId, title, description, plannedDate, deadline, priority ->
                 taskViewModel.addTask(
                     subjectId = subjectId,
                     title = title,
@@ -152,7 +155,7 @@ fun TasksScreen(
                     deadline = deadline,
                     priority = priority,
                     estimatedTime = 60,
-                    plannedDate = deadline
+                    plannedDate = plannedDate
                 )
                 showAddDialog = false
             }
@@ -164,13 +167,15 @@ fun TasksScreen(
             subjectNames = subjects.map { it.id to it.name },
             initialTask = task,
             onDismiss = { taskToEdit = null },
-            onConfirm = { subjectId, title, description, deadline, priority ->
+            onConfirm = {
+                    subjectId, title, description, plannedDate, deadline, priority ->
                 taskViewModel.updateTask(
                     task.copy(
                         subjectId = subjectId,
                         title = title,
                         description = description,
-                        deadline = deadline,
+                        plannedDate = plannedDate,
+                        deadline=deadline,
                         priority = priority
                     )
                 )
@@ -213,11 +218,12 @@ private fun TaskFormDialog(
     initialTask: StudyTaskEntity? = null,
     onDismiss: () -> Unit,
     onConfirm: (
-        Int,
-        String,
-        String,
-        Long,
-        String
+        Int,     // Identifiant de la matière
+        String,  // Titre
+        String,  // Description
+        Long,    // Date de planification
+        Long,    // Date limite
+        String   // Priorité
     ) -> Unit
 ) {
     var title by remember(initialTask) {
@@ -243,11 +249,23 @@ private fun TaskFormDialog(
             initialTask?.deadline ?: System.currentTimeMillis()
         )
     }
+    var plannedDate by remember(initialTask) {
+        mutableStateOf(
+            initialTask?.plannedDate ?: System.currentTimeMillis()
+        )
+    }
 
     var subjectMenuExpanded by remember { mutableStateOf(false) }
     var priorityMenuExpanded by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
-
+    // Contrôle l'ouverture du calendrier de planification.
+    var showPlannedDatePicker by remember {
+        mutableStateOf(false)
+    }
+    // Message affiché lorsque les dates ne sont pas cohérentes.
+    var dateError by remember {
+        mutableStateOf(false)
+    }
     val selectedSubjectName = subjectNames.find {
         it.first == selectedSubjectId
     }?.second ?: "Choisir une matière"
@@ -325,14 +343,35 @@ private fun TaskFormDialog(
                         maxLines = 3
                     )
 
-                    Text(
-                        "Date limite : ${dateFormatter.format(Date(deadline))}"
+                    // Affiche et permet de choisir la date de planification.
+                  Text(
+                        "Date de planification : ${
+                            dateFormatter.format(Date(plannedDate))
+                        }"
                     )
+
+                    TextButton(
+                        onClick = { showPlannedDatePicker = true }
+                    ) {
+                        Text("Choisir la date de planification")
+                    }
+
+
+                    Text("Date de planification : ${formatDate(plannedDate)}")
+
+                    Text("Date limite : ${formatDate(deadline)}")
 
                     TextButton(
                         onClick = { showDatePicker = true }
                     ) {
-                        Text("Choisir une date")
+                        Text("Choisir la date limite")
+                    }
+                    // Informe l'étudiant si la date limite est incorrecte.
+                    if (dateError) {
+                        Text(
+                            text = "La date limite doit être égale ou postérieure à la date de planification.",
+                            color = MaterialTheme.colorScheme.error
+                        )
                     }
 
                     Box {
@@ -388,13 +427,22 @@ private fun TaskFormDialog(
                     val subjectId = selectedSubjectId
 
                     if (subjectId != null && title.isNotBlank()) {
-                        onConfirm(
-                            subjectId,
-                            title.trim(),
-                            description.trim(),
-                            deadline,
-                            selectedPriority
-                        )
+
+                        // Vérifie que la date limite n'est pas avant la planification.
+                        if (deadline < plannedDate) {
+                            dateError = true
+                        } else {
+                            dateError = false
+
+                            onConfirm(
+                                subjectId,
+                                title.trim(),
+                                description.trim(),
+                                plannedDate,
+                                deadline,
+                                selectedPriority
+                            )
+                        }
                     }
                 },
                 enabled = subjectNames.isNotEmpty() &&
@@ -410,6 +458,43 @@ private fun TaskFormDialog(
             }
         }
     )
+    // Affiche le calendrier permettant de choisir la date de planification.
+    if (showPlannedDatePicker) {
+
+        val plannedDatePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = plannedDate
+        )
+
+        DatePickerDialog(
+            onDismissRequest = {
+                showPlannedDatePicker = false
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        plannedDatePickerState.selectedDateMillis?.let {
+                            plannedDate = it
+                        }
+
+                        showPlannedDatePicker = false
+                    }
+                ) {
+                    Text("Valider")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showPlannedDatePicker = false
+                    }
+                ) {
+                    Text("Annuler")
+                }
+            }
+        ) {
+            DatePicker(state = plannedDatePickerState)
+        }
+    }
 
     if (showDatePicker) {
         val datePickerState = rememberDatePickerState(
