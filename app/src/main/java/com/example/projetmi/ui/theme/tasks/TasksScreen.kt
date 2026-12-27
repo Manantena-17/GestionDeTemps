@@ -40,7 +40,7 @@ import com.example.projetmi.viewmodel.SubjectViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
+import com.example.projetmi.util.jour;
 @Composable
 fun TasksScreen(
     taskViewModel: StudyTaskViewModel = hiltViewModel(),
@@ -357,7 +357,6 @@ private fun TaskFormDialog(
                     }
 
 
-                    Text("Date de planification : ${formatDate(plannedDate)}")
 
                     Text("Date limite : ${formatDate(deadline)}")
 
@@ -429,7 +428,7 @@ private fun TaskFormDialog(
                     if (subjectId != null && title.isNotBlank()) {
 
                         // Vérifie que la date limite n'est pas avant la planification.
-                        if (deadline < plannedDate) {
+                        if (jour(deadline) < jour(plannedDate)) {
                             dateError = true
                         } else {
                             dateError = false
