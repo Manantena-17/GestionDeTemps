@@ -34,9 +34,10 @@ class SubjectRepository @Inject constructor(
         subjectDao.updateSubject(subject)
     }
 
-    // Supprime une matière.
+
+    // Supprime une matière et ses tâches.
     suspend fun deleteSubject(subject: SubjectEntity) {
-        subjectDao.deleteSubject(subject)
+        subjectDao.deleteSubjectWithTasks(subject)
     }
 
     // Récupère une matière avec toutes ses tâches.
