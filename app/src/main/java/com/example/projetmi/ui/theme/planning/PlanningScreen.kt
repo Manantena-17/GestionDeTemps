@@ -40,6 +40,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material3.Icon
+import com.example.projetmi.util.jour;
 // Affiche les tâches selon une journée ou une semaine.
 @Composable
 fun PlanningScreen(
@@ -345,7 +346,24 @@ private fun PlanningTaskCard(
             Text("Durée : ${task.estimatedTime} minutes")
             Text("Statut : ${planningStatusLabel(task.status)}")
             // Calcule le nombre de jours avant la date limite.
-            val remainingDays = (
+            if (task.status != "COMPLETED") {
+                val now = System.currentTimeMillis()
+                val dansDeuxJours = now + 2 * 24 * 60 * 60 * 1000L
+                val alerte = when {
+                    jour(task.deadline) < jour(now) -> "En retard"
+                    jour(task.deadline) <= jour(dansDeuxJours) ->
+                        "Attention : échéance proche !"
+                    else -> null
+                }
+                alerte?.let {
+                    Text(
+                        text = it,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+            }
+           /* val remainingDays = (
                     task.deadline - System.currentTimeMillis()
                     ) / (24 * 60 * 60 * 1000)
 
@@ -369,7 +387,7 @@ private fun PlanningTaskCard(
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.labelLarge
                 )
-            }
+            }*/
         }
     }
 }
