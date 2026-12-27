@@ -39,4 +39,14 @@ interface SubjectDao {
     @Transaction
     @Query("SELECT * FROM subjects WHERE id = :subjectId")
     suspend fun getSubjectWithTasks(subjectId: Int): SubjectWithTasks?
+    // Supprime les tâches d'une matière.
+    @Query("DELETE FROM study_tasks WHERE subjectId = :subjectId")
+    suspend fun deleteTasksOfSubject(subjectId: Int)
+
+    // Supprime la matière et ses tâches en une seule transaction.
+    @Transaction
+    suspend fun deleteSubjectWithTasks(subject: SubjectEntity) {
+        deleteTasksOfSubject(subject.id)
+        deleteSubject(subject)
+    }
 }
