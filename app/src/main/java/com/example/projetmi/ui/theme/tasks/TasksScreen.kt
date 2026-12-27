@@ -3,6 +3,7 @@ package com.example.projetmi.ui.theme.tasks
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -80,111 +81,125 @@ fun TasksScreen(
             }
         }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
+    // Une seule liste : l'en-tête défile avec les tâches (petits écrans).
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(
-            text = "Mes tâches",
-            style = MaterialTheme.typography.headlineMedium
-        )
+        item {
+            Column {
+                Text(
+                    text = "Mes tâches",
+                    style = MaterialTheme.typography.headlineMedium
+                )
 
-        Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
-        Button(
-            onClick = { showAddDialog = true },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Ajouter une tâche")
+                Button(
+                    onClick = { showAddDialog = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Ajouter une tâche")
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                MenuChoix(
+                    texte = "Matière : " +
+                            (subjects.find { it.id == subjectFilter }?.name ?: "Toutes"),
+                    options = listOf<Pair<Int?, String>>(null to "Toutes") +
+                            subjects.map { it.id to it.name },
+                    onChoix = { subjectFilter = it }
+                )
+
+                MenuChoix(
+                    texte = "Statut : " + (statusFilter?.let { statusLabel(it) } ?: "Tous"),
+                    options = listOf<Pair<String?, String>>(null to "Tous") +
+                            statuts.map { it to statusLabel(it) },
+                    onChoix = { statusFilter = it }
+                )
+
+                MenuChoix(
+                    texte = "Trier par : " + if (sortByPriority) "Priorité" else "Échéance",
+                    options = listOf(false to "Échéance", true to "Priorité"),
+                    onChoix = { sortByPriority = it }
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+            }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        if (visibleTasks.isEmpty()) {
+            item {
+                Text(
+                    when {
+                        subjects.isEmpty() -> "Ajoutez d'abord une matière, puis une tâche."
+                        tasks.isEmpty() -> "Aucune tâche enregistrée. Ajoutez-en une pour commencer."
+                        else -> "Aucune tâche ne correspond à ces filtres."
+                    }
+                )
+            }
+        }
 
-        MenuChoix(
-            texte = "Matière : " +
-                    (subjects.find { it.id == subjectFilter }?.name ?: "Toutes"),
-            options = listOf<Pair<Int?, String>>(null to "Toutes") +
-                    subjects.map { it.id to it.name },
-            onChoix = { subjectFilter = it }
-        )
+        items(items = visibleTasks, key = { it.id }) { task ->
 
-        MenuChoix(
-            texte = "Statut : " + (statusFilter?.let { statusLabel(it) } ?: "Tous"),
-            options = listOf<Pair<String?, String>>(null to "Tous") +
-                    statuts.map { it to statusLabel(it) },
-            onChoix = { statusFilter = it }
-        )
+            val subjectName = subjects.find {
+                it.id == task.subjectId
+            }?.name ?: "Matière inconnue"
 
-        MenuChoix(
-            texte = "Trier par : " + if (sortByPriority) "Priorité" else "Échéance",
-            options = listOf(false to "Échéance", true to "Priorité"),
-            onChoix = { sortByPriority = it }
-        )
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = task.title,
+                        style = MaterialTheme.typography.titleMedium
+                    )
 
-        Spacer(modifier = Modifier.height(8.dp))
+                    Text("Matière : $subjectName")
+                    if (task.description.isNotBlank()) {
+                        Text("Description : ${task.description}")
+                    }
+                    Text("Priorité : ${priorityLabel(task.priority)}")
+                    Text("Durée estimée : ${task.estimatedTime} minutes")
+                    // Jour prévu pour travailler sur cette tâche.
+                    Text("Date de planification : ${formatDate(task.plannedDate)}")
+                    Text("Date limite : ${formatDate(task.deadline)}")
+                    Text("Statut : ${statusLabel(task.status)}")
 
-        if (tasks.isEmpty()) {
-            Text("Aucune tâche enregistrée.")
-        } else if (visibleTasks.isEmpty()) {
-            Text("Aucune tâche ne correspond à ces filtres.")
-        } else {
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(items = visibleTasks, key = { it.id }) { task ->
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                    val subjectName = subjects.find {
-                        it.id == task.subjectId
-                    }?.name ?: "Matière inconnue"
-
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                text = task.title,
-                                style = MaterialTheme.typography.titleMedium
-                            )
-
-                            Text("Matière : $subjectName")
-                            Text("Description : ${task.description}")
-                            Text("Priorité : ${priorityLabel(task.priority)}")
-                            Text("Durée estimée : ${task.estimatedTime} minutes")
-                            // Jour prévu pour travailler sur cette tâche.
-                            Text("Date de planification : ${formatDate(task.plannedDate)}")
-                            Text("Date limite : ${formatDate(task.deadline)}")
-                            Text("Statut : ${statusLabel(task.status)}")
-
-                            Spacer(modifier = Modifier.height(12.dp))
-
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                TextButton(onClick = { taskToEdit = task }) {
-                                    Text("Modifier")
-                                }
-
-                                TextButton(onClick = { taskToDelete = task }) {
-                                    Text("Supprimer")
-                                }
-                            }
-
-                            TextButton(
-                                onClick = {
-                                    val nextStatus = when (task.status) {
-                                        "TODO" -> "IN_PROGRESS"
-                                        "IN_PROGRESS" -> "COMPLETED"
-                                        else -> "TODO"
-                                    }
-
-                                    taskViewModel.updateTask(
-                                        task.copy(status = nextStatus)
-                                    )
-                                }
-                            ) {
-                                Text("Changer le statut")
-                            }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        TextButton(onClick = { taskToEdit = task }) {
+                            Text("Modifier")
                         }
+
+                        TextButton(onClick = { taskToDelete = task }) {
+                            Text("Supprimer")
+                        }
+                    }
+
+                    TextButton(
+                        onClick = {
+                            val nextStatus = when (task.status) {
+                                "TODO" -> "IN_PROGRESS"
+                                "IN_PROGRESS" -> "COMPLETED"
+                                else -> "TODO"
+                            }
+
+                            taskViewModel.updateTask(
+                                task.copy(status = nextStatus)
+                            )
+                        }
+                    ) {
+                        Text(
+                            when (task.status) {
+                                "TODO" -> "Commencer"
+                                "IN_PROGRESS" -> "Terminer"
+                                else -> "Remettre à faire"
+                            }
+                        )
                     }
                 }
             }
@@ -368,6 +383,10 @@ private fun TaskFormDialog(
                         value = title,
                         onValueChange = { title = it },
                         label = { Text("Titre de la tâche") },
+                        isError = title.isBlank(),
+                        supportingText = {
+                            if (title.isBlank()) Text("Le titre est obligatoire.")
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
@@ -387,6 +406,10 @@ private fun TaskFormDialog(
                             duration = saisie.filter { it.isDigit() }.take(4)
                         },
                         label = { Text("Durée estimée (minutes)") },
+                        isError = minutes <= 0,
+                        supportingText = {
+                            if (minutes <= 0) Text("Saisissez une durée supérieure à 0.")
+                        },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
@@ -468,6 +491,7 @@ private fun TaskFormDialog(
                     onClick = {
                         plannedDatePickerState.selectedDateMillis?.let {
                             plannedDate = it
+                            dateError = false
                         }
                         showPlannedDatePicker = false
                     }
@@ -497,6 +521,7 @@ private fun TaskFormDialog(
                     onClick = {
                         datePickerState.selectedDateMillis?.let {
                             deadline = it
+                            dateError = false
                         }
                         showDatePicker = false
                     }
