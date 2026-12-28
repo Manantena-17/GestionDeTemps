@@ -65,8 +65,11 @@ fun TasksScreen(
     var subjectFilter by remember { mutableStateOf<Int?>(null) }
     var statusFilter by remember { mutableStateOf<String?>(null) }
     var sortByPriority by remember { mutableStateOf(false) }
+    // Texte recherché dans les titres.
+    var search by remember { mutableStateOf("") }
 
     val visibleTasks = tasks
+        .filter { it.title.contains(search.trim(), ignoreCase = true) }
         .filter { subjectFilter == null || it.subjectId == subjectFilter }
         .filter { statusFilter == null || it.status == statusFilter }
         .let { liste ->
@@ -105,6 +108,14 @@ fun TasksScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
+                OutlinedTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    label = { Text("Rechercher par titre") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+
                 MenuChoix(
                     texte = "Matière : " +
                             (subjects.find { it.id == subjectFilter }?.name ?: "Toutes"),
@@ -136,7 +147,7 @@ fun TasksScreen(
                     when {
                         subjects.isEmpty() -> "Ajoutez d'abord une matière, puis une tâche."
                         tasks.isEmpty() -> "Aucune tâche enregistrée. Ajoutez-en une pour commencer."
-                        else -> "Aucune tâche ne correspond à ces filtres."
+                        else -> "Aucune tâche ne correspond à la recherche ou aux filtres."
                     }
                 )
             }
