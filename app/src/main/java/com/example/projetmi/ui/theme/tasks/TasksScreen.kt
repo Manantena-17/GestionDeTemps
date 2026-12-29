@@ -33,6 +33,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -62,11 +63,11 @@ fun TasksScreen(
     var taskToDelete by remember { mutableStateOf<StudyTaskEntity?>(null) }
 
     // Filtres (null = tout afficher) et tri.
-    var subjectFilter by remember { mutableStateOf<Int?>(null) }
-    var statusFilter by remember { mutableStateOf<String?>(null) }
-    var sortByPriority by remember { mutableStateOf(false) }
+    var subjectFilter by rememberSaveable { mutableStateOf<Int?>(null) }
+    var statusFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    var sortByPriority by rememberSaveable { mutableStateOf(false) }
     // Texte recherché dans les titres.
-    var search by remember { mutableStateOf("") }
+    var search by rememberSaveable { mutableStateOf("") }
 
     val visibleTasks = tasks
         .filter { it.title.contains(search.trim(), ignoreCase = true) }
